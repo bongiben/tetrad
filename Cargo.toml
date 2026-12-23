@@ -1,0 +1,20 @@
+[package]
+name = "tetrad"
+version = "0.2.6"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+chrono = "0.4"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
+ureq = { version = "2", features = ["json"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }

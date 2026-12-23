@@ -1,0 +1,11 @@
+/target
+/dist
+/backups/
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+secrets/
+*.secret
+.superpowers/

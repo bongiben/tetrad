@@ -1,0 +1,14 @@
+target
+dist
+backups
+.git
+.github
+docs
+*.db
+*.sqlite*
+.env*
+secrets
+assets
+scripts
+tests
+README.md

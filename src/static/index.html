@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tetrad</title>
+  <link rel="stylesheet" href="/style.css?v=0.2.3">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Tetrad</h1>
+    </div>
+    <div class="view-switch" role="group" aria-label="View">
+      <button id="view-matrix" class="active" type="button" title="Eisenhower matrix view">Matrix</button>
+      <button id="view-today" type="button" title="Today: capture, inbox, commitments">Today</button>
+      <button id="view-work" type="button" title="Focus on one task at a time">Work</button>
+      <button id="view-list" type="button" title="List view with filters and bulk actions">List</button>
+      <button id="view-calendar" type="button" title="Calendar and day agenda">Calendar</button>
+      <button id="view-review" type="button" title="Weekly progress report">Review</button>
+    </div>
+    <input id="search" type="search" placeholder="Search tasks…  ( / )" aria-label="Search tasks" title="Search task titles and notes (press /)">
+    <button id="undo-btn" type="button" class="icon-btn" title="Nothing to undo" disabled aria-label="Undo">↶</button>
+    <button id="settings-btn" type="button" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+  </header>
+
+  <main>
+    <div id="context-bar" class="context-bar hidden" aria-label="Filters">
+      <span class="context-label">Filters</span>
+      <select id="tag-filter" aria-label="Filter by tag" title="Filter Matrix/List by tag">
+        <option value="">All tags</option>
+      </select>
+      <select id="status-filter" aria-label="Task status" title="Filter Matrix/List by status (includes Paused, Too big and Dropped)">
+        <option value="active">Active (open)</option>
+        <option value="completed">Completed</option>
+        <option value="paused">Paused</option>
+        <option value="too_big">Too big</option>
+        <option value="dropped">Dropped / cancelled</option>
+        <option value="all">All (incl. dropped)</option>
+      </select>
+    </div>
+    <section id="today" class="hidden" aria-label="Today">
+      <div class="today-head">
+        <h2 id="today-date"></h2>
+        <span id="today-commit-count" class="commit-count" title="Committed today (target 3)"></span>
+      </div>
+      <form id="capture-form" class="capture-form">
+        <input id="capture-input" placeholder="Quick capture to Inbox…  ( c )" aria-label="Quick capture to Inbox" autocomplete="off">
+        <button type="submit" class="primary">Capture</button>
+      </form>
+      <button id="today-audit-link" type="button" class="today-audit-link hidden" title="Open Review for quadrant audit"></button>
+      <div class="today-grid">
+        <div class="today-col">
+          <div class="today-col-head">
+            <h3>Committed today</h3>
+            <button id="today-start-work" type="button" class="primary" title="Open committed tasks in Work">Start Work</button>
+          </div>
+          <div id="today-committed"></div>
+        </div>
+        <div class="today-col">
+          <h3>Inbox <span id="today-inbox-count" class="hint-text"></span></h3>
+          <div id="today-inbox"></div>
+          <h3>Due today / overdue</h3>
+          <div id="today-due"></div>
+          <h3>Pull from Schedule</h3>
+          <div id="today-pull"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="matrix" aria-label="Eisenhower matrix">
+      <div id="due-summary" class="summary" title="Overdue and due-today counts from active tasks"></div>
+      <div id="matrix-next" class="matrix-next hidden" aria-live="polite"></div>
+      <div class="mobile-q-tabs" id="mobile-q-tabs" role="group" aria-label="Quadrant">
+        <button type="button" data-quadrant="1,1">Do Now</button>
+        <button type="button" data-quadrant="0,1">Schedule</button>
+        <button type="button" data-quadrant="1,0">Batch</button>
+        <button type="button" data-quadrant="0,0">Drop</button>
+      </div>
+      <div class="quadrants">
+        <article class="quadrant" data-urgent="1" data-important="1">
+          <h2>Do Now <span class="sub">Important &amp; Urgent</span> <span class="qcount" data-count>0</span></h2>
+          <div class="task-list" data-list></div>
+          <input class="quick-add" placeholder="Add task to Do Now…" aria-label="Add task to Do Now" title="Type a title and press Enter">
+        </article>
+        <article class="quadrant" data-urgent="0" data-important="1">
+          <h2>Schedule <span class="sub">Important &amp; Not Urgent</span> <span class="qcount" data-count>0</span></h2>
+          <div class="task-list" data-list></div>
+          <input class="quick-add" placeholder="Add task to Schedule…" aria-label="Add task to Schedule" title="Type a title and press Enter">
+        </article>
+        <article class="quadrant" data-urgent="1" data-important="0">
+          <h2>Batch <span class="sub">Not Important &amp; Urgent</span> <span class="qcount" data-count>0</span></h2>
+          <div class="task-list" data-list></div>
+          <input class="quick-add" placeholder="Add task to Batch…" aria-label="Add task to Batch" title="Type a title and press Enter">
+        </article>
+        <article class="quadrant" data-urgent="0" data-important="0">
+          <h2>Drop <span class="sub">Not Important &amp; Not Urgent</span> <span class="qcount" data-count>0</span></h2>
+          <div class="task-list" data-list></div>
+          <input class="quick-add" placeholder="Add task to Drop…" aria-label="Add task to Drop" title="Type a title and press Enter">
+        </article>
+      </div>
+    </section>
+
+    <section id="list" class="hidden" aria-label="Task list">
+      <div class="bulk-bar">
+        <span id="selected-count" title="Select tasks in the list to bulk tag them">0 selected</span>
+        <select id="bulk-tag" aria-label="Tag for bulk action" title="Choose the tag to add or remove">
+          <option value="">Choose tag…</option>
+        </select>
+        <button id="bulk-add" type="button" title="Add the chosen tag to selected tasks">Add tag</button>
+        <button id="bulk-remove" type="button" title="Remove the chosen tag from selected tasks">Remove tag</button>
+        <button id="bulk-complete" type="button" title="Mark selected tasks complete">Complete</button>
+        <button id="bulk-reopen" type="button" title="Mark selected tasks active again">Reopen</button>
+        <select id="bulk-move" aria-label="Move selected to quadrant" title="Move selected tasks to a quadrant">
+          <option value="">Move to…</option>
+          <option value="1,1">Do Now</option>
+          <option value="0,1">Schedule</option>
+          <option value="1,0">Batch</option>
+          <option value="0,0">Drop</option>
+        </select>
+        <input id="bulk-due" type="date" aria-label="New due date for selected" title="New due date for selected tasks">
+        <button id="bulk-reschedule" type="button" title="Set the due date on selected tasks">Reschedule</button>
+        <button id="bulk-work" type="button" title="Make the selected tasks the Work queue">Work on selected</button>
+        <span class="spacer"></span>
+        <select id="sort-by" aria-label="Sort by" title="Sort tasks">
+          <option value="due">Sort: due date</option>
+          <option value="title">Sort: title</option>
+          <option value="manual">Sort: manual</option>
+        </select>
+      </div>
+      <div id="list-rows" class="list-rows"></div>
+    </section>
+
+    <section id="work" class="hidden" aria-label="Work queue">
+      <div class="work-bar">
+        <label>Queue
+          <select id="work-queue" title="Choose which tasks enter the work queue">
+            <option value="all">All active</option>
+            <option value="overdue">Overdue</option>
+            <option value="today">Due today</option>
+            <option value="next7">Due in 7 days</option>
+            <option value="nodue">No due date</option>
+            <option value="picked">Selected tasks</option>
+            <option value="paused">Paused</option>
+          </select>
+        </label>
+        <span id="work-progress" class="work-progress" aria-live="polite"></span>
+        <span class="spacer"></span>
+        <button id="work-undo" type="button" class="hidden" title="Undo the last completed task">Undo last done</button>
+      </div>
+      <div class="work-progress-track" aria-hidden="true"><div id="work-progress-fill"></div></div>
+      <div id="work-panel"></div>
+    </section>
+
+    <section id="calendar" class="hidden" aria-label="Calendar">
+      <div class="cal-layout">
+        <div class="cal-main">
+          <div class="cal-bar">
+            <button id="cal-prev" type="button" title="Previous month">‹</button>
+            <h2 id="cal-title"></h2>
+            <button id="cal-next" type="button" title="Next month">›</button>
+            <button id="cal-today" type="button" title="Jump to today">Today</button>
+          </div>
+          <div id="cal-grid" class="cal-grid" role="grid" aria-label="Month calendar"></div>
+        </div>
+        <div id="cal-day" class="cal-day"></div>
+      </div>
+    </section>
+
+    <section id="review" class="hidden" aria-label="Reports">
+      <div id="review-warning"></div>
+      <section class="review-insights-card" aria-labelledby="review-insights-title">
+        <div class="review-audit-head">
+          <h3 id="review-insights-title">Weekly insights</h3>
+          <span id="review-insights-range" class="hint-text"></span>
+        </div>
+        <div id="review-insights-body"></div>
+      </section>
+      <div id="review-cards" class="review-cards"></div>
+      <section class="review-audit-card" aria-labelledby="review-audit-title">
+        <div class="review-audit-head">
+          <h3 id="review-audit-title">Quadrant audit <span id="review-audit-count" class="count-badge">0</span></h3>
+          <div id="review-audit-actions" class="review-audit-actions"></div>
+        </div>
+        <div id="review-audit-summary" class="audit-summary"></div>
+        <div id="review-audit"></div>
+      </section>
+      <div class="review-grid">
+        <div>
+          <h3>Last 4 weeks</h3>
+          <table class="review-table" id="review-weeks"></table>
+        </div>
+        <div>
+          <h3>Completed by quadrant</h3>
+          <div id="review-quads"></div>
+        </div>
+        <div>
+          <h3>Oldest open tasks</h3>
+          <div id="review-oldest"></div>
+        </div>
+        <div>
+          <h3>Time by category</h3>
+          <div id="review-time"></div>
+        </div>
+        <div>
+          <h3>Uncategorised</h3>
+          <div id="review-uncategorised"></div>
+        </div>
+        <div>
+          <h3>Recent time entries</h3>
+          <div id="review-time-entries"></div>
+        </div>
+        <div>
+          <h3>Usage this week</h3>
+          <div id="review-usage"></div>
+        </div>
+        <div>
+          <h3>Status patterns this week</h3>
+          <div id="review-outcomes"></div>
+        </div>
+        <div>
+          <h3>Status notes / paused</h3>
+          <div id="review-status-tasks"></div>
+        </div>
+      </div>
+      <details id="weekly-notes" class="weekly-review">
+        <summary id="weekly-review-title">Weekly notes</summary>
+        <div id="weekly-steps" class="weekly-steps"></div>
+        <label>Next week's 3 outcomes
+          <textarea id="weekly-outcomes" rows="3" placeholder="1.&#10;2.&#10;3." title="Write the three outcomes that would make next week count"></textarea>
+        </label>
+        <div class="dialog-actions">
+          <span id="weekly-status" class="hint-text" aria-live="polite"></span>
+          <span class="spacer"></span>
+          <button id="weekly-save" type="button" class="primary" title="Save weekly notes">Save</button>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  
+
+  <dialog id="settings-dialog" aria-label="Settings">
+    <form id="settings-form">
+      <div class="settings-head">
+        <h2>Settings</h2>
+        <button id="settings-close" type="button" title="Close (Esc)">Close</button>
+      </div>
+      <p class="hint-text">Status and tag filters appear in Matrix and List.</p>
+      <div id="settings-status" class="settings-status" aria-live="polite"></div>
+      <section class="settings-section" aria-labelledby="settings-tools-title">
+        <h3 id="settings-tools-title">Tools</h3>
+        <div class="settings-actions">
+          <button id="tags-btn" type="button" title="Create, rename and delete tags">Tags</button>
+          <button id="import-btn" type="button" title="Batch import tasks from text or CSV">Import</button>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="settings-joplin-title">
+        <h3 id="settings-joplin-title">Joplin sync (optional)</h3>
+        <div id="joplin-config" class="settings-joplin">
+          <label>Joplin Data API URL
+            <input id="joplin-url" type="url" placeholder="http://127.0.0.1:41184" autocomplete="off">
+          </label>
+          <label>Notebook
+            <input id="joplin-notebook" type="text" placeholder="Tetrad" autocomplete="off">
+          </label>
+          <label>API token
+            <input id="joplin-token" type="password" placeholder="Paste Web Clipper token; leave blank to keep saved token" autocomplete="off">
+          </label>
+          <label class="inline"><input type="checkbox" id="joplin-clear-token"> Remove saved token</label>
+          <div class="settings-actions">
+            <button id="joplin-save-btn" type="button">Save Joplin settings</button>
+            <button id="joplin-test-btn" type="button">Test connection</button>
+            <button id="sync-joplin-btn" type="button" title="Pull notes from your Joplin notebook (read-only)">Sync Joplin</button>
+          </div>
+          <div id="joplin-status" class="hint-text" aria-live="polite"></div>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="settings-automation-title">
+        <h3 id="settings-automation-title">Automation</h3>
+        <label class="settings-field">Auto-move Schedule → Do Now when due within
+          <select id="auto-move-days" title="Automatic urgency rule for important scheduled tasks">
+            <option value="-1">Off</option>
+            <option value="0">Today / overdue</option>
+            <option value="1">1 day</option>
+            <option value="2">2 days</option>
+            <option value="3">3 days</option>
+            <option value="7">7 days</option>
+          </select>
+        </label>
+      </section>
+      <section class="settings-section" aria-labelledby="settings-backups-title">
+        <h3 id="settings-backups-title">Backups</h3>
+        <div class="settings-actions">
+          <button id="backup-btn" type="button" title="Create a backup of the SQLite database now">Back up now</button>
+          <span id="backup-status" class="hint-text" aria-live="polite"></span>
+        </div>
+        <div id="settings-backups-info" class="hint-text"></div>
+        <div id="settings-backups-list" class="backup-list"></div>
+        <p class="hint-text">Restore: stop the server, copy a backup over tetrad.db, then restart.</p>
+      </section>
+      <section class="settings-section" aria-labelledby="settings-phone-title">
+        <h3 id="settings-phone-title">Phone / LAN pairing</h3>
+        <div id="phone-pairing" class="phone-pairing hint-text">Open Settings on the Mac to pair a phone.</div>
+      </section>
+      <section class="settings-section" aria-labelledby="settings-session-title">
+        <h3 id="settings-session-title">Help &amp; session</h3>
+        <div class="settings-actions">
+          <button id="help-btn" type="button" title="Keyboard shortcuts and tips (press ?)">Help &amp; shortcuts</button>
+          <button id="logout-btn" type="button" title="Log out of this device">Log out</button>
+        </div>
+      </section>
+    </form>
+  </dialog>
+
+  <dialog id="editor">
+    <form id="editor-form">
+      <h2 id="editor-heading">Edit task</h2>
+      <label>Title <input id="edit-title" required title="Task title"></label>
+      <div class="due-row">
+        <label>Due date <input id="edit-due" type="date" title="Date only"></label>
+        <label>Time (optional) <input id="edit-due-time" type="time" title="Optional time of day"></label>
+      </div>
+      <label>Quadrant
+        <select id="edit-quadrant" title="Urgency and importance">
+          <option value="1,1">Do Now — Important &amp; Urgent</option>
+          <option value="0,1">Schedule — Important &amp; Not Urgent</option>
+          <option value="1,0">Batch — Not Important &amp; Urgent</option>
+          <option value="0,0">Drop — Not Important &amp; Not Urgent</option>
+        </select>
+      </label>
+      <label class="inline completed-toggle"><input type="checkbox" id="edit-completed"> Completed</label>
+      <label class="inline completed-toggle"><input type="checkbox" id="edit-inbox"> Inbox (not triaged)</label>
+      <div id="edit-why" class="why-box"></div>
+      <button id="edit-apply-suggestion" type="button" class="hidden" title="Apply suggested quadrant">Use suggested quadrant</button>
+      <fieldset>
+        <legend>Tags</legend>
+        <div id="edit-tags" class="checks"></div>
+      </fieldset>
+      <details id="editor-more" open>
+        <summary>Notes, completion note &amp; subtasks</summary>
+        <label>Notes <textarea id="edit-notes" rows="4" title="Free-text notes (Joplin note bodies land here)"></textarea></label>
+        <label>Completion note (optional) <textarea id="edit-completion-note" rows="2" placeholder="What happened / outcome" title="Optional note saved when completing"></textarea></label>
+        <label>Status
+          <select id="edit-status" title="Work status">
+            <option value="">Active</option>
+            <option value="completed" disabled>Completed</option>
+            <option value="too_big">Too big — needs breakdown</option>
+            <option value="paused">Paused — waiting / unclear (needs note)</option>
+            <option value="dropped">Dropped / cancelled — not doing</option>
+          </select>
+        </label>
+        <label>Status note (Paused needs a note)
+          <input id="edit-status-note" type="text" list="paused-suggestions" placeholder="Pick a suggestion or type a note…" title="Stored as a status note shown on the task and Review">
+        </label>
+        <fieldset>
+          <legend>Subtasks</legend>
+          <div id="edit-subtasks"></div>
+          <div class="subtask-add-row">
+            <input id="subtask-new" placeholder="Add a subtask…" title="Break this task into steps">
+            <button id="subtask-add" type="button" title="Add this subtask">Add</button>
+          </div>
+        </fieldset>
+      </details>
+      <div class="dialog-actions">
+        <button id="edit-delete" type="button" class="danger" title="Delete this task">Delete</button>
+        <button id="edit-work-btn" type="button" class="hidden" title="Close and open this task in Work">Focus in Work</button>
+        <span class="spacer"></span>
+        <button id="edit-cancel" type="button" title="Close without saving (Esc)">Cancel</button>
+        <button id="edit-save" type="submit" class="primary" title="Save task (Enter)">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-label="Confirm action">
+    <form id="confirm-form">
+      <h2 id="confirm-title">Confirm</h2>
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" type="button">Cancel</button>
+        <span class="spacer"></span>
+        <button id="confirm-ok" type="submit" class="primary">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="complete-dialog">
+    <form id="complete-form">
+      <h2>Task completed</h2>
+      <p id="complete-task-title" class="complete-title"></p>
+      <div id="complete-time-totals" class="complete-totals"></div>
+      <p class="hint-text">Confirm to close this task. Add a note or time if you like; Cancel leaves it open.</p>
+      <label>Brief note (optional)
+        <textarea id="complete-note" rows="3" placeholder="What got done / outcome / anything to remember" title="Brief completion note"></textarea>
+      </label>
+      <label>Time spent (minutes, optional)
+        <input id="complete-minutes" type="number" min="0" step="1" placeholder="e.g. 25" title="Adds a manual time entry when completing">
+      </label>
+      <div class="dialog-actions">
+        <button id="complete-cancel" type="button">Cancel</button>
+        <span class="spacer"></span>
+        <button id="complete-save" type="submit" class="primary">Complete task</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="tags-dialog">
+    <h2>Tags</h2>
+    <p class="hint-text">Tags apply to tasks; deleting a tag keeps the tasks.</p>
+    <div id="tag-rows"></div>
+    <form id="tag-new-form">
+      <input id="tag-new-name" placeholder="New tag name" required title="Type a new tag name">
+      <button type="submit" class="primary" title="Create tag">Add tag</button>
+    </form>
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button id="tags-close" type="button" title="Close (Esc)">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="import-dialog">
+    <h2>Import tasks</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-import-tab="paste" title="Paste one task per line">Paste</button>
+      <button type="button" class="tab" data-import-tab="csv" title="CSV with title,notes,due_date,quadrant,tags">CSV</button>
+    </div>
+
+    <div class="import-panel" data-import-panel="paste">
+      <label>Paste lines
+        <textarea id="import-paste" rows="7" placeholder="One task per line&#10;- [ ] Book dentist appointment&#10;- Book car service" title="One task title per line; leading -, * and - [ ] are stripped"></textarea>
+      </label>
+      <p class="hint-text">One task per line.</p>
+    </div>
+
+    <div class="import-panel hidden" data-import-panel="csv">
+      <label>Paste CSV
+        <textarea id="import-csv" rows="7" placeholder="title,notes,due_date,quadrant,tags,due_time&#10;Book dentist appointment,phone clinic,2026-12-31,do-now,home;errand,09:30" title="Optional header row; columns title,notes,due_date,quadrant,tags,due_time"></textarea>
+      </label>
+      <details>
+        <summary>Format &amp; example</summary>
+        <p class="hint-text">Columns: <code>title,notes,due_date,quadrant,tags,due_time</code> (header optional). Quadrant: <code>do-now</code>, <code>schedule</code>, <code>batch</code>, <code>drop</code>. Tags separated by <code>;</code>. Date <code>YYYY-MM-DD</code>; optional time <code>HH:MM</code>.</p>
+      </details>
+    </div>
+
+    <div class="import-panel import-common" data-import-panel="common">
+      <div class="import-defaults">
+        <label>Default quadrant
+          <select id="import-quadrant" title="Used when an item has no quadrant">
+            <option value="1,1">Do Now</option>
+            <option value="0,1" selected>Schedule</option>
+            <option value="1,0">Batch</option>
+            <option value="0,0">Drop</option>
+          </select>
+        </label>
+        <label>Default tag
+          <select id="import-tag" title="Added to every imported task">
+            <option value="">None</option>
+          </select>
+        </label>
+        <label>Or new tag
+          <input id="import-new-tag" placeholder="e.g. home" title="Added to every imported task; created if missing">
+        </label>
+      </div>
+      <div id="import-preview" class="import-preview" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button id="import-cancel" type="button" title="Close (Esc)">Cancel</button>
+        <span class="spacer"></span>
+        <button id="import-submit" type="submit" class="primary" title="Import the previewed tasks">Import</button>
+      </div>
+    </div>
+
+  </dialog>
+
+  <dialog id="help-dialog">
+    <h2>Help &amp; shortcuts</h2>
+    <table class="shortcuts">
+      <tbody>
+        <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
+        <tr><td><kbd>n</kbd></td><td>New task</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Open this help</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Add task from a quadrant input / save editor</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close dialog</td></tr>
+        <tr><td><kbd>Ctrl/⌘ + Enter</kbd></td><td>Save task in editor</td></tr>
+        <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Work: next / previous task</td></tr>
+        <tr><td><kbd>d</kbd> / <kbd>s</kbd></td><td>Work: done / skip</td></tr>
+      </tbody>
+    </table>
+    <details>
+      <summary>How the views work</summary>
+      <ul class="tips">
+        <li><strong>Matrix</strong> is home: drag the <span class="grip">⠿</span> handle or use <strong>Move to…</strong> to change quadrant; click a title to edit or <strong>Focus in Work</strong>.</li>
+        <li><strong>Today</strong>: capture to Inbox, commit up to 3 tasks, then <strong>Start Work</strong>.</li>
+        <li><strong>Work</strong>: one task at a time — Done, Skip, Reschedule, Move, Edit, timer and manual time.</li>
+        <li><strong>List</strong>: filter, bulk tag, move, reschedule and <strong>Work on selected</strong>.</li>
+        <li><strong>Calendar</strong>: month grid and day agenda; tasks can have an optional due time.</li>
+        <li><strong>Review</strong>: reports (weekly metrics, time, quadrant audit, status patterns).</li>
+        <li>Subtasks are optional steps; ticking them does not complete the parent.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Quadrant rules</summary>
+      <p class="hint-text">Urgent = a date/deadline you do not control or inside the auto-move window. Important = money, health/safety, employment, housing/legal or compounding. Schedule tasks due inside the window become Do Now; Review → Quadrant audit flags mismatches.</p>
+    </details>
+    <details>
+      <summary>Backups &amp; restore</summary>
+      <p class="hint-text">Backups run on server start and every 12 hours; the newest 14 are kept in the folder shown in Settings. Restore: stop the server, copy a backup over tetrad.db, restart.</p>
+    </details>
+    <details>
+      <summary>Joplin, import &amp; phone access</summary>
+      <ul class="tips">
+        <li><strong>Sync Joplin</strong> reads the <code>Tetrad</code> notebook only (never changes Joplin); control tags <code>do-now</code>, <code>schedule</code>, <code>batch</code>, <code>drop</code> set the quadrant.</li>
+        <li><strong>Import</strong> accepts pasted lines or CSV.</li>
+        <li>On phone/LAN enter the access token from the Mac terminal (saved at <code>~/.config/tetrad/auth-token</code>); <strong>Log out</strong> clears this device.</li>
+      </ul>
+    </details>
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button id="help-close" type="button" title="Close (Esc)">Close</button>
+    </div>
+  </dialog>
+
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Views">
+    <button type="button" data-view="matrix" class="active">Matrix</button>
+    <button type="button" data-view="today">Today</button>
+    <button type="button" data-view="work">Work</button>
+    <button type="button" data-view="list">List</button>
+    <button type="button" data-view="calendar">Calendar</button>
+    <button type="button" data-view="review">Review</button>
+  </nav>
+  <datalist id="paused-suggestions">
+    <option value="Waiting on someone"></option>
+    <option value="Waiting on delivery"></option>
+    <option value="Blocked by dependency"></option>
+    <option value="Needs a decision"></option>
+    <option value="Needs more information"></option>
+    <option value="Not now — revisit later"></option>
+  </datalist>
+  <datalist id="dropped-suggestions">
+    <option value="Not important now"></option>
+    <option value="Too much effort"></option>
+    <option value="Duplicate"></option>
+    <option value="Superseded"></option>
+    <option value="No longer needed"></option>
+    <option value="Too expensive"></option>
+  </datalist>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js?v=0.2.3"></script>
+</body>
+</html>
